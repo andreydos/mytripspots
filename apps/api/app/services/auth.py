@@ -87,8 +87,15 @@ def bootstrap_user_from_claims(claims: dict[str, Any]) -> RequestUser:
         )
 
 
+def _auth_test_tokens_allowed() -> bool:
+    if not settings.auth_testing_enabled:
+        return False
+    # Never accept JWT-free test tokens in production, even if the flag is mis-set.
+    return settings.app_env.lower() not in ("production", "prod")
+
+
 def _authenticate_test_token(token: str) -> RequestUser | None:
-    if not settings.auth_testing_enabled or not token.startswith("test:"):
+    if not _auth_test_tokens_allowed() or not token.startswith("test:"):
         return None
     clerk_user_id = token.removeprefix("test:").strip()
     if not clerk_user_id:
