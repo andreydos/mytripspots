@@ -16,7 +16,13 @@ from app.graphql.types import (
 )
 from app.services.auth import RequestUser, authenticate
 from app.services.geocoding import geocode
-from app.services.storage import create_presigned_put_url, generate_owner_key, head_object, validate_upload_request
+from app.services.storage import (
+    ALLOWED_MIME_TYPES,
+    create_presigned_put_url,
+    generate_owner_key,
+    head_object,
+    validate_upload_request,
+)
 
 
 def _require_user(info: Info) -> RequestUser:
@@ -184,7 +190,9 @@ class Mutation:
             raise PermissionError("Invalid owner key prefix")
         object_meta = head_object(key)
         content_type = object_meta.get("ContentType")
-        if content_type and content_type != mime:
+        if not content_type or content_type not in ALLOWED_MIME_TYPES:
+            raise ValueError("Uploaded object has invalid or missing content type")
+        if content_type != mime:
             raise ValueError("Mime mismatch")
         exif_taken_at = datetime.fromisoformat(exif_taken_at_iso) if exif_taken_at_iso else None
 

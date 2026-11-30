@@ -36,3 +36,10 @@ def test_test_token_ignored_when_auth_testing_disabled(monkeypatch):
     monkeypatch.setattr("app.services.auth.settings.auth_testing_enabled", False)
     with pytest.raises((PermissionError, jwt.exceptions.PyJWTError)):
         authenticate(f"Bearer test:{SEED_CLERK_USER}")
+
+
+def test_test_token_ignored_in_production_even_when_testing_flag_enabled(monkeypatch):
+    monkeypatch.setattr("app.services.auth.settings.auth_testing_enabled", True)
+    monkeypatch.setattr("app.services.auth.settings.app_env", "production")
+    with pytest.raises((PermissionError, jwt.exceptions.PyJWTError)):
+        authenticate(f"Bearer test:{SEED_CLERK_USER}")

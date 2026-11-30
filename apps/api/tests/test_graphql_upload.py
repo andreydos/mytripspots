@@ -80,6 +80,20 @@ def test_complete_upload_rejects_foreign_key_prefix(client):
     assert any("Invalid owner key prefix" in err.get("message", "") for err in body["errors"])
 
 
+@patch("app.graphql.schema.head_object", return_value={})
+def test_complete_upload_rejects_missing_content_type(mock_head, client):
+    key = f"user/{SEED_USER_ID}/no-type.webp"
+    response = graphql(
+        client,
+        COMPLETE_UPLOAD_MUTATION,
+        {"placeId": SEED_PLACE_ID, "key": key, "mime": "image/webp"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body.get("errors")
+    assert any("invalid or missing content type" in err.get("message", "").lower() for err in body["errors"])
+
+
 @patch("app.graphql.schema.head_object", return_value={"ContentType": "image/png"})
 def test_complete_upload_rejects_mime_mismatch(mock_head, client):
     key = f"user/{SEED_USER_ID}/mismatch.webp"
