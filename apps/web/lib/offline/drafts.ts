@@ -25,10 +25,15 @@ export function getDrafts(): DraftPlace[] {
   return raw ? (JSON.parse(raw) as DraftPlace[]) : [];
 }
 
-export function putDraft(draft: DraftPlace): void {
-  const next = getDrafts().filter((d) => d.localId !== draft.localId);
-  next.push(draft);
-  localStorage.setItem(DRAFT_KEY, JSON.stringify(next));
+export function putDraft(draft: DraftPlace): boolean {
+  try {
+    const next = getDrafts().filter((d) => d.localId !== draft.localId);
+    next.push(draft);
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function getPendingUploads(): PendingUpload[] {
@@ -36,8 +41,13 @@ export function getPendingUploads(): PendingUpload[] {
   return raw ? (JSON.parse(raw) as PendingUpload[]) : [];
 }
 
-export function putPendingUpload(item: PendingUpload): void {
-  const next = getPendingUploads().filter((d) => d.localId !== item.localId);
-  next.push(item);
-  localStorage.setItem(PENDING_UPLOADS_KEY, JSON.stringify(next));
+export function putPendingUpload(item: PendingUpload): boolean {
+  try {
+    const next = getPendingUploads().filter((d) => d.localId !== item.localId);
+    next.push(item);
+    localStorage.setItem(PENDING_UPLOADS_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    return false;
+  }
 }

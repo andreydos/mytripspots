@@ -82,6 +82,8 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
   const [places, setPlaces] = useState<CachedPlace[]>([]);
   const [trips, setTrips] = useState<CachedTrip[]>([]);
   const [tripsRefreshing, setTripsRefreshing] = useState(false);
+  const [placeSaveError, setPlaceSaveError] = useState<string>("");
+  const [tripSaveError, setTripSaveError] = useState<string>("");
 
   const sortedPlaces = useMemo(() => places.slice().sort((a, b) => a.title.localeCompare(b.title)), [places]);
 
@@ -160,12 +162,26 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
 
   async function createTrip() {
     if (!isOnline || !tripTitle) return;
-    await client.mutate({
-      mutation: CreateTripDocument,
-      variables: { title: tripTitle }
-    });
-    setTripTitle("");
-    await loadTrips();
+    setTripSaveError("");
+    if (!clerkAuthLoaded) {
+      setTripSaveError("Still signing in — wait a moment and try again.");
+      return;
+    }
+    const token = await getToken();
+    if (!token) {
+      setTripSaveError("Could not get an auth token. Try signing in again.");
+      return;
+    }
+    try {
+      await client.mutate({
+        mutation: CreateTripDocument,
+        variables: { title: tripTitle }
+      });
+      setTripTitle("");
+      await loadTrips();
+    } catch {
+      setTripSaveError("Could not create the trip. Check your connection and try again.");
+    }
   }
 
   async function loadPlaces() {
@@ -194,7 +210,8 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
     if (!selectedTrip || !title || Number.isNaN(lat) || Number.isNaN(lng)) return;
 
     if (!isOnline) {
-      putDraft({
+      setPlaceSaveError("");
+      const saved = putDraft({
         localId: crypto.randomUUID(),
         tripId: selectedTrip,
         title,
@@ -203,6 +220,11 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
         lng,
         updatedAt: Date.now()
       });
+      if (!saved) {
+        setPlaceSaveError(
+          "Could not save this place offline. Free up browser storage and try again."
+        );
+      }
       return;
     }
 
@@ -379,6 +401,9 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
             >
               Create
             </Button>
+            {tripSaveError ? (
+              <p className="text-sm font-medium text-destructive sm:basis-full">{tripSaveError}</p>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -482,6 +507,9 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
                 <Label htmlFor="place-notes">Notes</Label>
                 <Input id="place-notes" name="notes" placeholder="Optional" className={fieldClass} />
               </div>
+              {placeSaveError ? (
+                <p className="text-sm font-medium text-destructive sm:col-span-2 lg:col-span-4">{placeSaveError}</p>
+              ) : null}
               <div className="flex items-end sm:col-span-2 lg:col-span-4">
                 <Button
                   type="submit"
