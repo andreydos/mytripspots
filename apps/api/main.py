@@ -40,6 +40,8 @@ else:
 graphql_app = GraphQLRouter(schema)
 app.include_router(graphql_app, prefix="/graphql")
 rate_windows: dict[str, deque[float]] = defaultdict(deque)
+# Cap distinct client keys so path-scanning cannot grow the map without bound.
+MAX_RATE_TRACKED_KEYS = 4096
 
 
 @app.middleware("http")
@@ -65,15 +67,26 @@ async def request_id_and_logging(request: Request, call_next):
 async def rate_limiter(request: Request, call_next):
     if request.method == "OPTIONS" or request.url.path in ("/health", "/ready"):
         return await call_next(request)
+    if not request.url.path.startswith("/graphql"):
+        return await call_next(request)
+
     ip = request.client.host if request.client else "unknown"
-    key = f"{ip}:{request.url.path}"
+    key = ip
     now = time.time()
+
+    if key not in rate_windows and len(rate_windows) >= MAX_RATE_TRACKED_KEYS:
+        stale_key = next(iter(rate_windows))
+        rate_windows.pop(stale_key, None)
+
     window = rate_windows[key]
     while window and now - window[0] > 60:
         window.popleft()
+    if not window:
+        rate_windows.pop(key, None)
+        window = rate_windows[key]
 
     limit = 30 if request.headers.get("Authorization") is None else 120
-    if request.url.path.startswith("/graphql") and request.method == "POST":
+    if request.method == "POST":
         limit = min(limit, 60)
     if len(window) >= limit:
         return JSONResponse({"error": "rate limit exceeded"}, status_code=429)
