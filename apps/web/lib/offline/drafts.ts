@@ -21,8 +21,14 @@ export type PendingUpload = {
 };
 
 export function getDrafts(): DraftPlace[] {
-  const raw = localStorage.getItem(DRAFT_KEY);
-  return raw ? (JSON.parse(raw) as DraftPlace[]) : [];
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as DraftPlace[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function putDraft(draft: DraftPlace): void {
@@ -32,8 +38,14 @@ export function putDraft(draft: DraftPlace): void {
 }
 
 export function getPendingUploads(): PendingUpload[] {
-  const raw = localStorage.getItem(PENDING_UPLOADS_KEY);
-  return raw ? (JSON.parse(raw) as PendingUpload[]) : [];
+  try {
+    const raw = localStorage.getItem(PENDING_UPLOADS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as PendingUpload[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function putPendingUpload(item: PendingUpload): void {

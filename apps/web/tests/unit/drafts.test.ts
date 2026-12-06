@@ -11,6 +11,11 @@ describe("drafts", () => {
     expect(getDrafts()).toEqual([]);
   });
 
+  it("returns empty list when draft_places JSON is corrupt", () => {
+    localStorage.setItem("draft_places", "{not-json");
+    expect(getDrafts()).toEqual([]);
+  });
+
   it("upserts drafts by localId", () => {
     const localId = "draft-1";
     putDraft({

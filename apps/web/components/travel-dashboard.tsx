@@ -193,24 +193,31 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
     const lng = Number(formData.get("lng"));
     if (!selectedTrip || !title || Number.isNaN(lat) || Number.isNaN(lng)) return;
 
+    const draft = {
+      localId: crypto.randomUUID(),
+      tripId: selectedTrip,
+      title,
+      notes,
+      lat,
+      lng,
+      updatedAt: Date.now()
+    };
+
     if (!isOnline) {
-      putDraft({
-        localId: crypto.randomUUID(),
-        tripId: selectedTrip,
-        title,
-        notes,
-        lat,
-        lng,
-        updatedAt: Date.now()
-      });
+      putDraft(draft);
       return;
     }
 
-    await client.mutate({
-      mutation: CreatePlaceDocument,
-      variables: { tripId: selectedTrip, title, notes, lat, lng }
-    });
-    await loadPlaces();
+    try {
+      await client.mutate({
+        mutation: CreatePlaceDocument,
+        variables: { tripId: selectedTrip, title, notes, lat, lng }
+      });
+      await loadPlaces();
+    } catch {
+      // API reachable in UI but mutation failed — keep the pin as an offline draft.
+      putDraft(draft);
+    }
   }
 
   async function uploadPhoto() {
