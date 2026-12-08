@@ -5,6 +5,9 @@ const RUNTIME_CACHE = "mytripspots-runtime-v1778718648";
 const DOCUMENT_KEY = "mytripspots-root-doc";
 
 const SHELL_FILES = ["/manifest.json"];
+const RUNTIME_PREFIX = "mytripspots-runtime-";
+/** Keep current + one prior runtime cache so offline users survive a deploy before revisiting online. */
+const RUNTIME_CACHE_GENERATIONS_TO_KEEP = 2;
 
 function offlineResponse() {
   return new Response("", { status: 503, statusText: "Network error", headers: { "Cache-Control": "no-store" } });
@@ -23,13 +26,41 @@ self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_FILES)));
 });
 
+function sortedRuntimeCaches(keys) {
+  return keys.filter((k) => k.startsWith(RUNTIME_PREFIX)).sort();
+}
+
+function runtimeCachesToKeep(keys) {
+  const runtimes = sortedRuntimeCaches(keys);
+  const keep = new Set([CACHE_NAME, RUNTIME_CACHE]);
+  for (const name of runtimes.slice(-RUNTIME_CACHE_GENERATIONS_TO_KEEP)) {
+    keep.add(name);
+  }
+  return keep;
+}
+
+async function matchRuntimeCache(request) {
+  const primary = await caches.open(RUNTIME_CACHE);
+  const direct = await primary.match(request);
+  if (direct) return direct;
+  const keys = await caches.keys();
+  const legacyNames = sortedRuntimeCaches(keys).filter((k) => k !== RUNTIME_CACHE);
+  for (let i = legacyNames.length - 1; i >= 0; i -= 1) {
+    const legacy = await caches.open(legacyNames[i]);
+    const hit = await legacy.match(request);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== RUNTIME_CACHE).map((k) => caches.delete(k))).then(() =>
+    caches.keys().then((keys) => {
+      const keep = runtimeCachesToKeep(keys);
+      return Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))).then(() =>
         self.clients.claim()
-      )
-    )
+      );
+    })
   );
 });
 
@@ -67,28 +98,22 @@ self.addEventListener("fetch", (event) => {
             }
             return response.clone();
           })
-          .catch(() =>
-            caches.open(RUNTIME_CACHE).then((cache) =>
-              cache.match(event.request).then((cached) => cached || offlineResponse())
-            )
-          )
+          .catch(() => matchRuntimeCache(event.request).then((cached) => cached || offlineResponse()))
       );
       return;
     }
     event.respondWith(
-      caches.open(RUNTIME_CACHE).then((cache) =>
-        cache.match(event.request).then((cached) => {
-          if (cached) return cached;
-          return fetch(event.request)
-            .then((response) => {
-              if (cacheableResponse(response)) {
-                cache.put(event.request, response.clone());
-              }
-              return response;
-            })
-            .catch(() => offlineResponse());
-        })
-      )
+      matchRuntimeCache(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request)
+          .then((response) => {
+            if (cacheableResponse(response)) {
+              void caches.open(RUNTIME_CACHE).then((cache) => cache.put(event.request, response.clone()));
+            }
+            return response;
+          })
+          .catch(() => offlineResponse());
+      })
     );
     return;
   }
@@ -111,8 +136,7 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(async () => {
-          const cache = await caches.open(RUNTIME_CACHE);
-          const hit = await cache.match(event.request);
+          const hit = await matchRuntimeCache(event.request);
           if (hit) return hit;
           return offlineDocument();
         })
