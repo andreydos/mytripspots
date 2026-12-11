@@ -63,6 +63,13 @@ function filterPlacesLocal(places: CachedPlace[], q: string): CachedPlace[] {
   );
 }
 
+/** Keep the current selection when it still exists; otherwise fall back to the first trip. */
+export function resolveSelectedTripId(current: string, trips: CachedTrip[]): string {
+  if (!trips.length) return "";
+  if (current && trips.some((trip) => trip.id === current)) return current;
+  return trips[0].id;
+}
+
 export type TravelDashboardProps = {
   accountOfflineProfile?: AppAccountOfflineProfile;
 };
@@ -90,7 +97,7 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
     const cached = getTripsCache();
     if (!cached?.length) return;
     setTrips((prev) => (prev.length ? prev : cached));
-    setSelectedTrip((prev) => prev || cached[0].id);
+    setSelectedTrip((prev) => resolveSelectedTripId(prev, cached));
   }, []);
 
   /** If we go offline with an empty list, fall back to cache (e.g. failed prior fetch). */
@@ -99,7 +106,7 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
     const cached = getTripsCache();
     if (!cached?.length) return;
     setTrips((prev) => (prev.length ? prev : cached));
-    setSelectedTrip((prev) => prev || cached[0].id);
+    setSelectedTrip((prev) => resolveSelectedTripId(prev, cached));
   }, [isOnline]);
 
   const refreshTripsFromServer = useCallback(
@@ -126,7 +133,7 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
 
         setTrips(list);
         saveTripsCache(list);
-        setSelectedTrip((prev) => prev || list[0]?.id || "");
+        setSelectedTrip((prev) => resolveSelectedTripId(prev, list));
       } catch {
         /* keep cached / in-memory list */
       } finally {
@@ -151,7 +158,7 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
       const cached = getTripsCache();
       if (cached?.length) {
         setTrips(cached);
-        setSelectedTrip((prev) => prev || cached[0].id);
+        setSelectedTrip((prev) => resolveSelectedTripId(prev, cached));
       }
       return;
     }
@@ -218,32 +225,43 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
     setOriginalSizeBytes(selectedFile.size);
     setCompressedSizeBytes(null);
     setUploadState("Compressing image...");
-    const compressed = await compressImageToTarget(selectedFile);
-    setCompressedSizeBytes(compressed.size);
+    try {
+      const compressed = await compressImageToTarget(selectedFile);
+      setCompressedSizeBytes(compressed.size);
 
-    const ext = "webp";
-    const init = await client.mutate<InitUploadMutation>({
-      mutation: InitUploadDocument,
-      variables: { mime: compressed.type, sizeBytes: compressed.size, ext }
-    });
-    const upload = init.data?.initUpload;
-    if (!upload) return;
-    setUploadState("Uploading...");
-    await fetch(upload.presignedUrl, {
-      method: "PUT",
-      body: compressed,
-      headers: { "Content-Type": compressed.type }
-    });
-    await client.mutate({
-      mutation: CompleteUploadDocument,
-      variables: {
-        placeId: selectedPlaceId,
-        key: upload.key,
-        mime: compressed.type
+      const ext = "webp";
+      const init = await client.mutate<InitUploadMutation>({
+        mutation: InitUploadDocument,
+        variables: { mime: compressed.type, sizeBytes: compressed.size, ext }
+      });
+      const upload = init.data?.initUpload;
+      if (!upload) {
+        setUploadState("Upload failed — could not start upload.");
+        return;
       }
-    });
-    setSelectedFile(null);
-    setUploadState("Upload complete");
+      setUploadState("Uploading...");
+      const putResponse = await fetch(upload.presignedUrl, {
+        method: "PUT",
+        body: compressed,
+        headers: { "Content-Type": compressed.type }
+      });
+      if (!putResponse.ok) {
+        setUploadState(`Upload failed (${putResponse.status}). Try again.`);
+        return;
+      }
+      await client.mutate({
+        mutation: CompleteUploadDocument,
+        variables: {
+          placeId: selectedPlaceId,
+          key: upload.key,
+          mime: compressed.type
+        }
+      });
+      setSelectedFile(null);
+      setUploadState("Upload complete");
+    } catch {
+      setUploadState("Upload failed. Check your connection and try again.");
+    }
   }
 
   function formatFileSize(bytes: number | null): string {
