@@ -239,16 +239,12 @@ export function HomePageClient() {
       return;
     }
 
-    if (isLoaded) {
-      setProbeOffline(false);
-      setProbeSettled(false);
-      return;
-    }
-
     setProbeSettled(false);
     let cancelled = false;
     const ac = new AbortController();
     const tid = window.setTimeout(() => ac.abort(), 6500);
+    /** External DNS check only while Clerk is still loading; after load, same-origin /api/ping is enough. */
+    const runDnsProbe = !isLoaded;
 
     void (async () => {
       try {
@@ -262,20 +258,22 @@ export function HomePageClient() {
           setProbeOffline(true);
           return;
         }
-        const ext = await fetch("https://dns.google/resolve?name=example.com&type=A", {
-          method: "GET",
-          cache: "no-store",
-          signal: ac.signal
-        });
-        if (cancelled) return;
-        if (!ext.ok) {
-          setProbeOffline(true);
-          return;
-        }
-        const body = (await ext.json()) as { Status?: number };
-        if (body.Status !== 0) {
-          setProbeOffline(true);
-          return;
+        if (runDnsProbe) {
+          const ext = await fetch("https://dns.google/resolve?name=example.com&type=A", {
+            method: "GET",
+            cache: "no-store",
+            signal: ac.signal
+          });
+          if (cancelled) return;
+          if (!ext.ok) {
+            setProbeOffline(true);
+            return;
+          }
+          const body = (await ext.json()) as { Status?: number };
+          if (body.Status !== 0) {
+            setProbeOffline(true);
+            return;
+          }
         }
         setProbeOffline(false);
       } catch {
@@ -292,6 +290,7 @@ export function HomePageClient() {
     return () => {
       cancelled = true;
       ac.abort();
+      clearTimeout(tid);
     };
   }, [mounted, isLoaded, isOnline]);
 
