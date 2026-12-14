@@ -46,7 +46,9 @@ See [docs/testing.md](docs/testing.md). Quick commands:
 ## Migrations
 Apply SQL files in order:
 1. `infra/sql/0001_init.sql`
-2. `infra/sql/0002_seed.sql`
+2. `infra/sql/0002_seed.sql` (optional dev seed)
+
+When the API uses a dedicated Postgres role (see VPS `deploy/vps/.env.api.example`), run `infra/sql/0003_app_grants.sql` as superuser after `0001_init.sql`. See [VPS deployment](docs/vps-deploy.md).
 
 ## Required Env Vars
 ### Web

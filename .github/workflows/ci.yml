@@ -66,6 +66,13 @@ jobs:
           sudo apt-get update && sudo apt-get install -y postgresql-client
           PGPASSWORD=postgres psql -h localhost -U postgres -d mytripspots -f infra/sql/0001_init.sql
           PGPASSWORD=postgres psql -h localhost -U postgres -d mytripspots -f infra/sql/0002_seed.sql
+      - name: Verify VPS app role grants
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d mytripspots -v ON_ERROR_STOP=1 -c \
+            "CREATE USER mytripspots WITH PASSWORD 'mytripspots';"
+          PGPASSWORD=postgres psql -h localhost -U postgres -d mytripspots -v ON_ERROR_STOP=1 -f infra/sql/0003_app_grants.sql
+          PGPASSWORD=mytripspots psql -h localhost -U mytripspots -d mytripspots -v ON_ERROR_STOP=1 -c \
+            "INSERT INTO users (clerk_user_id) VALUES ('ci-grant-smoke') ON CONFLICT (clerk_user_id) DO NOTHING;"
       - run: pip install -e ./apps/api
       - run: pip install pytest
       - run: python -m pytest
