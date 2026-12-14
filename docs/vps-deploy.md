@@ -26,8 +26,22 @@ Apps connect to Postgres via Docker network `infra` (hostname `infra-postgres`).
 Requirements:
 
 - Network `infra` exists (`docker network ls | grep infra`)
-- Database `mytripspots` + user created
-- Schema applied: `infra/sql/0001_init.sql`
+- Database `mytripspots` created
+- App DB role created (matches `DATABASE_URL` in [`deploy/vps/.env.api.example`](../deploy/vps/.env.api.example)), for example:
+
+  ```bash
+  psql -U postgres -d mytripspots -c "CREATE USER mytripspots WITH PASSWORD 'REPLACE_ME';"
+  ```
+
+- Schema applied as superuser: `infra/sql/0001_init.sql`
+- **Grants for the app role** (required when the API does not connect as `postgres`): `infra/sql/0003_app_grants.sql`
+
+  ```bash
+  psql -U postgres -d mytripspots -f infra/sql/0003_app_grants.sql
+  ```
+
+  Without this step, the API can read in some cases but every `INSERT`/`UPDATE` fails with PostgreSQL `permission denied` — trips, places, and uploads cannot be saved.
+
 - Port bound to `127.0.0.1:5432` only
 
 ## 2. Release images (GitHub Actions)
