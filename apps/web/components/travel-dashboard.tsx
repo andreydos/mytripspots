@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useApolloClient } from "@apollo/client";
 import {
@@ -82,6 +82,8 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
   const [places, setPlaces] = useState<CachedPlace[]>([]);
   const [trips, setTrips] = useState<CachedTrip[]>([]);
   const [tripsRefreshing, setTripsRefreshing] = useState(false);
+  const selectedTripRef = useRef(selectedTrip);
+  selectedTripRef.current = selectedTrip;
 
   const sortedPlaces = useMemo(() => places.slice().sort((a, b) => a.title.localeCompare(b.title)), [places]);
 
@@ -169,21 +171,24 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
   }
 
   async function loadPlaces() {
-    if (!selectedTrip) return;
+    const tripId = selectedTripRef.current;
+    if (!tripId) return;
     if (!isOnline) {
-      const cached = getPlacesCache(selectedTrip);
+      const cached = getPlacesCache(tripId);
       const list = cached ?? [];
+      if (selectedTripRef.current !== tripId) return;
       setPlaces(filterPlacesLocal(list, search));
       return;
     }
     const res = await client.query<PlacesQuery>({
       query: PlacesDocument,
-      variables: { tripId: selectedTrip, search: search || null },
+      variables: { tripId, search: search || null },
       fetchPolicy: "no-cache"
     });
+    if (selectedTripRef.current !== tripId) return;
     const list = res.data?.tripPlaces ?? [];
     setPlaces(list);
-    savePlacesCache(selectedTrip, list);
+    savePlacesCache(tripId, list);
   }
 
   async function createPlace(formData: FormData) {
