@@ -7,6 +7,7 @@ import {
   CompleteUploadDocument,
   CreatePlaceDocument,
   CreateTripDocument,
+  type CreateTripMutation,
   InitUploadDocument,
   PlacesDocument,
   TripsDocument,
@@ -160,11 +161,17 @@ export function TravelDashboard({ accountOfflineProfile }: TravelDashboardProps 
 
   async function createTrip() {
     if (!isOnline || !tripTitle) return;
-    await client.mutate({
+    const result = await client.mutate<CreateTripMutation>({
       mutation: CreateTripDocument,
       variables: { title: tripTitle }
     });
+    const newTripId = result.data?.createTrip?.id;
     setTripTitle("");
+    if (newTripId) {
+      setSelectedTrip(newTripId);
+      setSelectedPlaceId("");
+      setPlaces([]);
+    }
     await loadTrips();
   }
 
