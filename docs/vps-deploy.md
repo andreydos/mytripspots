@@ -103,7 +103,14 @@ Example Caddyfile: [`deploy/vps/Caddyfile.example`](../deploy/vps/Caddyfile.exam
 spotstogo.online, www.spotstogo.online {
     redir /mts / 301
     redir /mts/ / 301
-    reverse_proxy 127.0.0.1:3001
+    # Same-origin GraphQL only — leave /api/ping on Next for offline detection
+    handle /api/graphql* {
+        uri strip_prefix /api
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle {
+        reverse_proxy 127.0.0.1:3001
+    }
 }
 
 api.spotstogo.online {
@@ -121,6 +128,7 @@ sudo systemctl restart caddy
 
 ## 6. Smoke tests
 
+- [ ] `https://spotstogo.online/api/ping` → 200 JSON `{ "ok": true }` (must hit Next.js, not the API)
 - [ ] `https://spotstogo.online/` → 200, no redirect to `/mts`
 - [ ] `https://spotstogo.online/_next/static/...` → 200 (not `/mts/_next/`)
 - [ ] `https://spotstogo.online/mts` → 301 → `/`
