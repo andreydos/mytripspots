@@ -1,5 +1,7 @@
--- Run as postgres superuser after 0001_init.sql when the API uses a dedicated role.
--- Example: psql -U postgres -d mytripspots -f 0003_app_grants.sql
+-- Manual step only (not run by root docker-compose init). Create the app role first, then apply grants.
+-- Example:
+--   create role mytripspots with login password 'choose-a-password';
+--   psql -U postgres -d mytripspots -f infra/sql/0003_app_grants.sql
 -- Replace mytripspots if your app role name differs.
 
 grant usage on schema public to mytripspots;
