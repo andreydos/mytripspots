@@ -9,7 +9,9 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./infra/sql:/docker-entrypoint-initdb.d:ro
+      # Apply schema + seed only. 0003_app_grants.sql targets a dedicated app role and must be run manually after CREATE ROLE.
+      - ./infra/sql/0001_init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+      - ./infra/sql/0002_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d mytripspots"]
       interval: 5s
