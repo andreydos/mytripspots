@@ -61,6 +61,11 @@ export function getTripsCache(): CachedTrip[] | null {
   }
 }
 
+/** Full-trip fetches only; filtered query results must not replace the offline cache. */
+export function shouldReplacePlacesCacheForQuery(search: string | null | undefined): boolean {
+  return !String(search ?? "").trim();
+}
+
 export function savePlacesCache(tripId: string, places: CachedPlace[]): void {
   try {
     localStorage.setItem(placesKey(tripId), JSON.stringify(places));

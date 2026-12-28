@@ -5,7 +5,8 @@ import {
   getTripsCache,
   savePlacesCache,
   saveSessionSnapshot,
-  saveTripsCache
+  saveTripsCache,
+  shouldReplacePlacesCacheForQuery
 } from "@/lib/offline/app-cache";
 import { SEED_PLACE_ID, SEED_TRIP_ID } from "../fixtures/place";
 
@@ -41,6 +42,13 @@ describe("app-cache", () => {
   it("returns null when trips cache is not an array", () => {
     localStorage.setItem("mytripspots_cached_trips", JSON.stringify({ bad: true }));
     expect(getTripsCache()).toBeNull();
+  });
+
+  it("skips offline cache replacement for filtered place queries", () => {
+    expect(shouldReplacePlacesCacheForQuery(null)).toBe(true);
+    expect(shouldReplacePlacesCacheForQuery("")).toBe(true);
+    expect(shouldReplacePlacesCacheForQuery("  ")).toBe(true);
+    expect(shouldReplacePlacesCacheForQuery("london")).toBe(false);
   });
 
   it("round-trips places cache per trip", () => {
